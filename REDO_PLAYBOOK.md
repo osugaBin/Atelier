@@ -2,22 +2,26 @@
 
 > 用途：本项目打算重做一次。本文件记录「素材从哪来、怎么处理、怎么喂给前端」，
 > 以及原始设计系统 `DESIGN.md` 该怎么用。照着走一遍即可复现当前成果。
+>
+> **状态基线**：已 `git init` 并提交起点 `72af01a`（59 files，`node_modules/` 等已被 `.gitignore` 排除）。
+> 之后任何回退用 `git checkout 72af01a -- <文件>` 即可，不必手动拼文件。
 
 ---
 
 ## 0. 一句话全局流程
 
 ```
-stitch_diy_bracelet_creator_main/   (原始干净珠子素材，浅色纯背景)
+stitch_diy_bracelet_creator_main/*/screen.png   (原始干净珠子素材，浅色纯背景，10 个目录)
         │
-        │  scripts/process_beads.py  /  scripts/make_round_beads.py
-        │  (rembg 去背景 + OpenCV 裁圆 + 居中导出)
+        │  scripts/convert_all_beads.py   (rembg 去背景 + 最大连通前景 + 最小外接圆裁圆)
         ▼
-assets/beads/*.png                 (透明圆球图 + 实心版 -solid.png)
+public/beads/<id>.png            (透明圆球，材料库/选择卡小图用)
+public/beads/<id>-solid.png      (实心版，3D 球面贴图用)
         │
-        │  src/utils/beadImages.ts  (按 id 自动映射)
+        │  src/data.ts 的 imageUrl="/beads/<id>.png"
+        │  src/components/ThreeBracelet.tsx 贴 /beads/<id>-solid.png 做替换预览
         ▼
-React 前端 (FlatBracelet 平面预览 / ThreeBracelet 3D)
+React 前端 (ThreeBracelet 3D 替换预览 + MaterialLibrary 选珠)
 ```
 
 设计风格由 `stitch_diy_bracelet_creator_main/lumina_aura/DESIGN.md`（设计系统）统一约束
@@ -69,60 +73,69 @@ conda activate bdcases
 # 注意：不要在 base 环境误装这些包，也不要误删 base 的 tqdm（conda 自身依赖，删了 conda 会崩）
 ```
 
-裸跑命令（在 `crystal-atelier/` 根目录执行）：
-```bash
-conda activate bdcases
-python scripts/process_beads.py
-python scripts/make_round_beads.py
-```
+### 2.2 脚本：`scripts/convert_all_beads.py`（通用转换，全部素材）
+- **扫描** `stitch_diy_bracelet_creator_main/` 下所有含 `screen.png` 的目录，按**目录关键词**自动推断珠子 id。
+- 对每个素材：`rembg.remove()` 去背景 → `cv2.connectedComponentsWithStats` 取**最大连通前景**
+  → `cv2.minEnclosingCircle` 求**最小外接圆**做圆形遮罩（保证「只有圆球」）→ 居中裁成正方形透明 PNG。
+- **输出**到 `public/beads/`：
+  - `<id>.png`（透明圆球，材料库/选择卡小图用）
+  - `<id>-solid.png`（实心版：用宝石本色填充背景，避免 3D 球面贴图出现透明破洞）
+- **目录关键词 → id 映射**（新增素材按此规则自动归类，无需改脚本逻辑，只要目录名含这些词）：
+  | 目录含关键词 | 珠子 id |
+  |---|---|
+  | `rose_quartz` | rose-quartz |
+  | `amethyst` | amethyst |
+  | `lapis_lazuli` | lapis-lazuli |
+  | `moonstone` | moonstone |
+  | `green_aventurine` | aventurine |
+  | `gold_spacer` | gold-spacer |
+  | `silver_spacer` | silver-spacer |
+  | `decorative_gold_charm` | gold-charm |
+  | `garnet` | garnet |
+  | `turquoise` | turquoise |
+- 实心版背景色表 `GEM_COLORS` 在脚本里维护（宝石本色）。
+- **裸跑**：
+  ```bash
+  conda activate bdcases
+  python scripts/convert_all_beads.py
+  ```
 
-### 2.2 脚本一：`scripts/process_beads.py`（通用去背景）
-- **输入**：`assets/beads/<id>.png`（原始带背景的珠子照片）
-- **输出**：原地覆盖 `assets/beads/<id>.png`（透明 RGBA），并额外生成
-  `assets/beads/<id>-solid.png`（用宝石本色填充背景，给 3D 球面贴图用，看起来像实心珠子）
-- **处理的珠子**（id 与 `src/data.ts` 对应）：
-  `rose-quartz` / `amethyst` / `lapis-lazuli` / `gold-spacer`
-- **原理**：`rembg.remove()` 去背景 → 用 alpha 通道 `findContours` 找最大轮廓 → 居中裁到 400×400 透明 PNG。
-- 颜色表 `GEM_COLORS` 取自 `src/data.ts` 的 `color`：
-  - rose-quartz `#ffb7c5`、amethyst `#6f2da8`、lapis-lazuli `#1e3a8a`、gold-spacer `#d4af37`
+> 旧脚本 `process_beads.py` / `make_round_beads.py` 已弃用，逻辑合并进 `convert_all_beads.py`。
 
-### 2.3 脚本二：`scripts/make_round_beads.py`（强制裁成圆球）
-- **为什么有这个脚本**：第一次跑 `process_beads.py` 后，除青金石外其他珠子图还是「方形 + 残留背景」，
-  因为只有青金石是对的。这个脚本把图强制裁成「只有圆球」的透明 PNG。
-- **输入源**：`stitch_diy_bracelet_creator_main/` 里的**原始干净素材** `screen.png`
-  （浅色纯背景的珠子照片，比 `assets/beads` 里的更干净）：
-  - `.../rose_quartz_crystal/screen.png`
-  - `.../amethyst_crystal/screen.png`
-  - `.../gold_spacer_charm_for/screen.png`
-- **输出**：`assets/beads/<id>.png`（透明圆球）和 `assets/beads/<id>-solid.png`
-- **原理**：
-  `rembg.remove()` → `cv2.connectedComponentsWithStats` 取**最大连通前景**
-  → `cv2.minEnclosingCircle` 求**最小外接圆**做圆形遮罩（保证「只有圆球」）
-  → 按圆 bounding box 居中裁成正方形。
-- **只处理 3 颗**：`rose-quartz` / `amethyst` / `gold-spacer`；`lapis-lazuli` 保持原样不动。
-
-### 2.4 产物清单（`assets/beads/`）
+### 2.3 产物清单（`public/beads/`，当前 10 种 × 2 = 20 张）
 ```
-rose-quartz.png        rose-quartz-solid.png
-amethyst.png           amethyst-solid.png
-lapis-lazuli.png       lapis-lazuli-solid.png
-gold-spacer.png        gold-spacer-solid.png
-README.md
+rose-quartz.png          rose-quartz-solid.png
+amethyst.png             amethyst-solid.png
+lapis-lazuli.png        lapis-lazuli-solid.png
+moonstone.png           moonstone-solid.png
+aventurine.png          aventurine-solid.png
+garnet.png              garnet-solid.png
+turquoise.png           turquoise-solid.png
+gold-spacer.png         gold-spacer-solid.png
+silver-spacer.png       silver-spacer-solid.png
+gold-charm.png          gold-charm-solid.png
 ```
-- `*.png`：透明圆球，2D 平面预览 / 材料库小图用
-- `*-solid.png`：实心版（宝石本色背景），3D 球面贴图用
+- `*.png`：透明圆球，材料库小图 / 选择卡用（经 `data.ts` 的 `imageUrl` 引用）
+- `*-solid.png`：实心版，3D 球面贴图用（经 `ThreeBracelet` 引用）
 
 ---
 
-## 3. 前端怎么吃到这些图（`src/utils/beadImages.ts`）
+## 3. 前端怎么吃到这些图
 
-- 用 Vite 的 `import.meta.glob` 把 `assets/beads/*.{png,jpg,...}` 全部 eager 加载。
-- 按**文件名去掉扩展名 = 宝石 id**（小写）建立映射，例如 `rose-quartz.png` → id `rose-quartz`。
-- 关键函数：
-  - `getBeadImage(gem)`：优先本地图，没有则回退 `data.ts` 里的 `imageUrl`
-  - `hasLocalBeadImage(id)`：是否有本地图（3D 贴图仅对本地图启用，避免远程跨域）
-  - `getBeadSolidImageUrl(id)`：取 `-solid` 实心版 URL，给 3D 用
-- **结论**：重做时只要把图片按 `id.png` 放进 `assets/beads/`，前端自动生效，无需改代码。
+**没有** `src/utils/beadImages.ts`（早期版本用过、已移除）。当前是**直连路径**：
+
+- `src/data.ts` 每个 `Gemstone` 的 `imageUrl: "/beads/<id>.png"`，
+  `detailImageUrl: "/beads/<id>-solid.png"`。
+  Vite 把 `public/` 目录原样映射到站点根，所以 `/beads/...` 在 dev 和 build 都可用
+  （`<img>`、CSS `background-image`、Three.js `TextureLoader` 通吃）。
+- `src/components/ThreeBracelet.tsx` 在生成每颗珠子的材质时，
+  加载 `getBeadTexture(gemstone.id)` → URL `/beads/<id>-solid.png`，
+  作为 `MeshPhysicalMaterial.map` 贴到球面，并把 `transmission` 关掉、`color` 设白，
+  让真实素材外观显示出来——这就是「替换预览」：点哪颗、换成哪种宝石，3D 球面就换成对应真实图。
+  金属隔珠/吊坠（gold/silver）保留 `metalness: 0.3` 的金属感，同时贴图本色仍可见。
+
+**结论**：重做时只要把图片按 `id.png` 放进 `public/beads/`，并在 `data.ts` 加一条
+（含 `imageUrl` / `detailImageUrl` 指向 `/beads/...`），前端自动生效，无需改组件代码。
 
 ---
 
@@ -132,25 +145,32 @@ README.md
 |------|------|
 | `stitch_diy_bracelet_creator_main/lumina_aura/DESIGN.md` | 设计系统总规范（配色/字体/组件） |
 | `stitch_diy_bracelet_creator_main/*/screen.png` | 原始干净珠子素材（python 处理源） |
-| `scripts/process_beads.py` | 通用去背景 + 生成实心版 |
-| `scripts/make_round_beads.py` | 强制裁成圆球透明 PNG |
-| `assets/beads/*.png` | 处理后产物（前端实际用的图） |
-| `src/utils/beadImages.ts` | 本地图 → 宝石 id 自动映射 |
-| `src/data.ts` | 宝石列表（id / color / name / imageUrl） |
-| `src/App.tsx` | 主容器（平面预览 + 影棚渲染按钮 + 分享） |
-| `src/components/FlatBracelet.tsx` | 平面圆环排珠预览 |
-| `src/components/PhotorealisticRenderModal.tsx` | canvas 程序化影棚渲染弹窗 |
+| `scripts/convert_all_beads.py` | 通用转换：全部素材 → `public/beads/` 圆球图 + 实心版 |
+| `public/beads/*.png` | 处理后产物（前端实际用的图，站点根 `/beads/...`） |
+| `src/data.ts` | 宝石列表（原始 `Gemstone` 结构：nameEn/nameCn/chakraColor/roughness...）+ `DAILY_AFFIRMATION` |
+| `src/App.tsx` | 主容器（3D 预览 + 材料库 + 分享 + 每日心语） |
+| `src/components/ThreeBracelet.tsx` | 3D 圆环排珠，贴本地实心图做替换预览 |
+| `src/components/MaterialLibrary.tsx` | 材料库（best/new 筛选 + 选珠替换） |
+| `src/components/CrystalDetailModal.tsx` | 宝石详情弹窗（用 `imageUrl` / `detailImageUrl`） |
+
+> 说明：当前从「原文件」还原的版本**不含** `FlatBracelet.tsx` 与 `PhotorealisticRenderModal.tsx`
+> （那是之前反复改动时加的，已不在基线里）。如有需要再单独加。
 
 ---
 
 ## 5. 重做一次性清单（Recommended）
 
-1. 初始化 git，先提交一个干净基线，之后任何回退都能 `git revert`，不必手动拼文件。
+1. ✅ **已 git 打基线** `72af01a`（59 files）。后续回退：
+   `git checkout 72af01a -- <文件>`；或 `git switch -c <分支名>` 在新分支试。
 2. `conda activate bdcases`，确认 `rembg/onnxruntime/cv2/numpy/PIL` 都在。
 3. 设计：以 `DESIGN.md` 为准，把色值/字体登记进 Tailwind theme；先定「香槟金 vs 灰玫瑰」主色。
-4. 素材：用 `stitch_diy_bracelet_creator_main/*/screen.png` 跑两个 python 脚本，产出 `assets/beads/*`。
-5. 前端：按 `beadImages.ts` 的 id 约定放图即可自动生效。
-6. 功能取舍（本次反复改过的点，重做时一次性定好）：
-   - 平面预览 `FlatBracelet` ✅ 保留
-   - 影棚级渲染弹窗 `PhotorealisticRenderModal` ✅ 保留
-   - 3D 动态 `ThreeBracelet` ⚠️ 渲染效果差，最终未采用（保留备用）
+4. 素材：把含 `screen.png` 的素材目录丢进 `stitch_diy_bracelet_creator_main/`，
+   跑 `python scripts/convert_all_beads.py`，产出 `public/beads/*`（新增素材按 §2.2 关键词表自动归类）。
+5. 前端：`data.ts` 的 `GEMSTONES` 只保留**有本地图的珠子**（当前 10 种），
+   每条带 `imageUrl: "/beads/<id>.png"` 与 `detailImageUrl: "/beads/<id>-solid.png"`；
+   多余无图素材直接删除。注意 `App.tsx` 还会从 `data.ts` 导入 `DAILY_AFFIRMATION`，别漏。
+6. 替换预览：`ThreeBracelet` 已贴 `/beads/<id>-solid.png` 做球面贴图，无需额外改动即可换珠预览。
+7. 功能取舍（基线已定，重做时一次性想清）：
+   - 3D 替换预览 `ThreeBracelet` ✅ 当前主预览（已接本地图）
+   - 平面预览 `FlatBracelet` ⚠️ 基线不含，需要再单独加
+   - 影棚级渲染弹窗 `PhotorealisticRenderModal` ⚠️ 基线不含，需要再单独加
