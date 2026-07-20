@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { X, Download, Share2, Sparkles, Sliders, RefreshCw } from "lucide-react";
 import { Gemstone } from "../types";
-import { lightenColor, darkenColor } from "../utils/colorUtils";
 
 interface PhotorealisticRenderModalProps {
   beads: Gemstone[];
@@ -23,6 +22,8 @@ export default function PhotorealisticRenderModal({
   const [showShadows, setShowShadows] = useState(true);
   const [beadSize, setBeadSize] = useState(36); // Size on canvas
   const [isRendering, setIsRendering] = useState(true);
+  const [imgTick, setImgTick] = useState(0); // 珠子图加载完成后触发重绘
+  const imgCache = useRef<Record<string, HTMLImageElement>>({}); // 珠子图缓存
 
   const backgrounds = {
     twilight: {
@@ -54,7 +55,7 @@ export default function PhotorealisticRenderModal({
 
   useEffect(() => {
     renderBracelet();
-  }, [beads, backgroundType, showShadows, beadSize]);
+  }, [beads, backgroundType, showShadows, beadSize, imgTick]);
 
   const renderBracelet = () => {
     setIsRendering(true);
@@ -189,108 +190,30 @@ export default function PhotorealisticRenderModal({
       ctx.restore();
     });
 
-    // 6. Draw the Crystal Beads
+    // 6. Draw the Crystal Beads（直接使用真实珠子 2D 图拼出手串主图）
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    let pendingLoad = false;
     beads.forEach((gem, index) => {
       const angle = (index / numBeads) * Math.PI * 2 - Math.PI / 2;
       const bx = cx + Math.cos(angle) * radius;
       const by = cy + Math.sin(angle) * radius;
 
-      // Base crystal body radial gradient
-      const beadGrad = ctx.createRadialGradient(
-        bx - beadSize / 3,
-        by - beadSize / 3,
-        beadSize * 0.08,
-        bx,
-        by,
-        beadSize
-      );
-
-      const colorHex = gem.color;
-      const clarity =
-        gem.transmission > 0.8
-          ? "transparent"
-          : gem.transmission > 0.4
-          ? "translucent"
-          : "opaque";
-
-      if (clarity === "opaque") {
-        beadGrad.addColorStop(0, lightenColor(colorHex, 45));
-        beadGrad.addColorStop(0.45, colorHex);
-        beadGrad.addColorStop(1, darkenColor(colorHex, 48));
-      } else if (clarity === "translucent") {
-        beadGrad.addColorStop(0, lightenColor(colorHex, 55));
-        beadGrad.addColorStop(0.35, colorHex);
-        beadGrad.addColorStop(0.75, darkenColor(colorHex, 30));
-        beadGrad.addColorStop(0.95, lightenColor(colorHex, 20)); // inner refraction glow
-        beadGrad.addColorStop(1, darkenColor(colorHex, 15));
-      } else {
-        // High glass transparency
-        beadGrad.addColorStop(0, "rgba(255, 255, 255, 0.9)");
-        beadGrad.addColorStop(0.2, lightenColor(colorHex, 45) + "a0");
-        beadGrad.addColorStop(0.65, colorHex + "60");
-        beadGrad.addColorStop(0.92, darkenColor(colorHex, 35) + "c0");
-        beadGrad.addColorStop(1, lightenColor(colorHex, 15) + "d0");
+      // 加载真实珠子图（public/beads/<id>.png，透明圆球）
+      let img = imgCache.current[gem.id];
+      if (!img) {
+        img = new Image();
+        img.src = gem.imageUrl;
+        imgCache.current[gem.id] = img;
+      }
+      if (!img.complete || !img.naturalWidth) {
+        pendingLoad = true;
+        img.onload = () => setImgTick((t) => t + 1);
+        return; // 图未加载完，先跳过；加载完成后会触发重绘
       }
 
-      ctx.beginPath();
-      ctx.arc(bx, by, beadSize, 0, Math.PI * 2);
-      ctx.fillStyle = beadGrad;
-      ctx.fill();
-
-      // Draw subtle outer rim gloss border
-      ctx.beginPath();
-      ctx.arc(bx, by, beadSize - 0.5, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      // SPECULAR HIGHLIGHT: Primary glossy hot-spot reflection
-      const specGrad = ctx.createRadialGradient(
-        bx - beadSize * 0.4,
-        by - beadSize * 0.4,
-        1,
-        bx - beadSize * 0.4,
-        by - beadSize * 0.4,
-        beadSize * 0.5
-      );
-      specGrad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-      specGrad.addColorStop(0.35, "rgba(255, 255, 255, 0.35)");
-      specGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
-
-      ctx.beginPath();
-      ctx.arc(bx - beadSize * 0.4, by - beadSize * 0.4, beadSize * 0.55, 0, Math.PI * 2);
-      ctx.fillStyle = specGrad;
-      ctx.fill();
-
-      // Secondary soft reflection on bottom right edge
-      if (clarity !== "opaque") {
-        const bounceGrad = ctx.createRadialGradient(
-          bx + beadSize * 0.45,
-          by + beadSize * 0.45,
-          1,
-          bx + beadSize * 0.45,
-          by + beadSize * 0.45,
-          beadSize * 0.45
-        );
-        bounceGrad.addColorStop(0, lightenColor(colorHex, 45) + "85");
-        bounceGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
-
-        ctx.beginPath();
-        ctx.arc(bx + beadSize * 0.4, by + beadSize * 0.4, beadSize * 0.45, 0, Math.PI * 2);
-        ctx.fillStyle = bounceGrad;
-        ctx.fill();
-      }
-
-      // Optional fine center hole for realistic threading (subtle dark dots where thread enters spacer)
-      ctx.beginPath();
-      ctx.arc(bx - Math.cos(angle) * beadSize, by - Math.sin(angle) * beadSize, 2, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(0,0,0,0.2)";
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(bx + Math.cos(angle) * beadSize, by + Math.sin(angle) * beadSize, 2, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(0,0,0,0.2)";
-      ctx.fill();
+      const d = beadSize * 2;
+      ctx.drawImage(img, bx - beadSize, by - beadSize, d, d);
     });
 
     // 7. Draw Elegant Minimalist Atelier Signature / Brand Badge
@@ -307,7 +230,7 @@ export default function PhotorealisticRenderModal({
       H - 50
     );
 
-    setIsRendering(false);
+    setIsRendering(pendingLoad);
   };
 
   const handleDownload = () => {

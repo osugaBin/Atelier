@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { Gemstone, SavedDesign } from "./types";
 import { GEMSTONES, DAILY_AFFIRMATION } from "./data";
-import ThreeBracelet from "./components/ThreeBracelet";
+import FlatBracelet from "./components/FlatBracelet";
 import CrystalDetailModal from "./components/CrystalDetailModal";
 import ShareModal from "./components/ShareModal";
 import MaterialLibrary from "./components/MaterialLibrary";
@@ -229,16 +229,16 @@ export default function App() {
             {/* Title */}
             <div className="px-5 pt-5 pb-2">
               <h2 className="font-serif text-3xl font-bold text-on-surface">
-                {lang === "en" ? "3D Customization" : "3D 定制预览"}
+                {lang === "en" ? "2D Customization" : "2D 平面预览"}
               </h2>
               <p className="text-on-surface-variant text-sm mt-1">
                 {lang === "en" ? "Design your spiritual connection" : "设计属于您的灵性纽带与脉轮链接"}
               </p>
             </div>
 
-            {/* 3D Canvas Box Container */}
+            {/* 2D Flat Preview Box Container */}
             <div className="w-full aspect-[4/5] bg-surface-container-low relative border-y border-outline-variant/15 overflow-hidden shadow-inner">
-              <ThreeBracelet
+              <FlatBracelet
                 selectedGemstone={selectedGemstone}
                 beadGemstones={beadGemstones}
                 braceletLength={braceletLength}
