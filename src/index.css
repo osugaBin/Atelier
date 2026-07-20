@@ -1,0 +1,36 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Playfair Display", ui-serif, Georgia, serif;
+  
+  /* Custom brand colors matching the HTML specifications */
+  --color-primary: #71585b;
+  --color-primary-container: #f8d7da;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #755c5f;
+  --color-background: #fff8f5;
+  --color-on-background: #1f1b18;
+  --color-surface: #fff8f5;
+  --color-on-surface: #1f1b18;
+  --color-surface-container: #f5ece8;
+  --color-surface-container-low: #fbf2ed;
+  --color-surface-container-high: #efe6e2;
+  --color-outline-variant: #d2c3c4;
+  --color-on-surface-variant: #4f4445;
+  --color-secondary: #735c00;
+  --color-secondary-container: #fed65b;
+  --color-on-secondary: #ffffff;
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+

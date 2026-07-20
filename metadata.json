@@ -1,0 +1,6 @@
+{
+  "name": "Crystal Atelier",
+  "description": "Premium custom jewelry and spiritual crystal customization platform featuring an interactive 3D bracelet designer, curation library, and saved collections.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
