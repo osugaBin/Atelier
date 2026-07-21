@@ -20,7 +20,7 @@ export default function PhotorealisticRenderModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [backgroundType, setBackgroundType] = useState<StudioBackground>("twilight");
   const [showShadows, setShowShadows] = useState(true);
-  const [beadSize, setBeadSize] = useState(36); // Size on canvas
+  const [beadSize, setBeadSize] = useState(56); // Size on canvas
   const [isRendering, setIsRendering] = useState(true);
   const [imgTick, setImgTick] = useState(0); // 珠子图加载完成后触发重绘
   const imgCache = useRef<Record<string, HTMLImageElement>>({}); // 珠子图缓存

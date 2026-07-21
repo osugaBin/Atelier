@@ -252,6 +252,46 @@ export default function App() {
             {/* Controls Panel */}
             <div className="px-5 py-6 space-y-6">
               
+              {/* Gemstone List selection */}
+              <div className="space-y-3.5">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-serif text-lg font-bold text-on-surface">
+                    {lang === "en" ? "Select Gemstone" : "选择核心宝石"}
+                  </h3>
+                  <button
+                    onClick={() => setViewingGemstone(selectedGemstone)}
+                    className="text-xs text-primary font-bold hover:underline flex items-center gap-1"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    {lang === "en" ? "About This Stone" : "了解此水晶属性"}
+                  </button>
+                </div>
+
+                <div className="flex gap-4 overflow-x-auto pb-2 no-scrollbar">
+                  {allGemstones.map((gem) => {
+                    const isSelected = selectedGemstone.id === gem.id;
+                    return (
+                      <button
+                        key={gem.id}
+                        onClick={() => handleGemstoneSelect(gem)}
+                        className={`flex-shrink-0 w-16 h-16 rounded-full bg-cover bg-center shadow-md transition-all active:scale-95 relative ${
+                          isSelected
+                            ? "ring-4 ring-primary ring-offset-2 scale-105"
+                            : "hover:scale-102"
+                        }`}
+                        style={{ backgroundImage: `url('${gem.imageUrl}')` }}
+                        title={lang === "en" ? gem.nameEn : gem.nameCn}
+                      >
+                        <div className="absolute inset-0 bg-black/10 rounded-full" />
+                        <span className="absolute bottom-1 left-1 right-1 text-[9px] font-extrabold text-white text-center bg-black/45 rounded px-0.5 truncate">
+                          {lang === "en" ? gem.nameEn : gem.nameCn}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Beads formula designer - click slot to customize specifically! */}
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
@@ -301,46 +341,6 @@ export default function App() {
                     ? "💡 Tap individual numbers above to create a custom multi-gem layout!"
                     : "💡 点击上方小圆孔可以自定义每一颗单独珠子的水晶材质！"}
                 </p>
-              </div>
-
-              {/* Gemstone List selection */}
-              <div className="space-y-3.5">
-                <div className="flex justify-between items-center">
-                  <h3 className="font-serif text-lg font-bold text-on-surface">
-                    {lang === "en" ? "Select Gemstone" : "选择核心宝石"}
-                  </h3>
-                  <button
-                    onClick={() => setViewingGemstone(selectedGemstone)}
-                    className="text-xs text-primary font-bold hover:underline flex items-center gap-1"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    {lang === "en" ? "About This Stone" : "了解此水晶属性"}
-                  </button>
-                </div>
-
-                <div className="flex gap-4 overflow-x-auto pb-2 no-scrollbar">
-                  {allGemstones.map((gem) => {
-                    const isSelected = selectedGemstone.id === gem.id;
-                    return (
-                      <button
-                        key={gem.id}
-                        onClick={() => handleGemstoneSelect(gem)}
-                        className={`flex-shrink-0 w-16 h-16 rounded-full bg-cover bg-center shadow-md transition-all active:scale-95 relative ${
-                          isSelected
-                            ? "ring-4 ring-primary ring-offset-2 scale-105"
-                            : "hover:scale-102"
-                        }`}
-                        style={{ backgroundImage: `url('${gem.imageUrl}')` }}
-                        title={lang === "en" ? gem.nameEn : gem.nameCn}
-                      >
-                        <div className="absolute inset-0 bg-black/10 rounded-full" />
-                        <span className="absolute bottom-1 left-1 right-1 text-[9px] font-extrabold text-white text-center bg-black/45 rounded px-0.5 truncate">
-                          {lang === "en" ? gem.nameEn : gem.nameCn}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
               {/* Slider for length */}

@@ -7,3 +7,7 @@ coverage/
 .env*
 !.env.example
 *.zip
+
+# Raw material source folders (converted outputs already live in public/beads)
+全脉轮水晶素材/
+海底轮（Root Chakra）水晶素材/
