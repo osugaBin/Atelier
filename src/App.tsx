@@ -55,6 +55,12 @@ export default function App() {
   const [beadGemstones, setBeadGemstones] = useState<Gemstone[]>([]);
   const [activeBeadIndex, setActiveBeadIndex] = useState<number | null>(null);
 
+  // 当前手链是否为“单色基础”状态（所有珠子同款）。
+  // 派生值：据此决定点选宝石时是整条换色还是只改单颗。
+  const isBaseline =
+    beadGemstones.length > 0 &&
+    beadGemstones.every((g) => g.id === beadGemstones[0].id);
+
   // Modals state
   const [viewingGemstone, setViewingGemstone] = useState<Gemstone | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
@@ -126,21 +132,30 @@ export default function App() {
     });
   }, [braceletLength]);
 
-  // When a new general gemstone is clicked, fill the whole bracelet or active slot
-  const handleGemstoneSelect = (gemstone: Gemstone) => {
+  // 点选宝石：单点改单颗 / 整条换色；双击 = 重新来过（整条恢复单色）
+  const handleGemstoneSelect = (gemstone: Gemstone, isDoubleClick = false) => {
     setSelectedGemstone(gemstone);
+
+    // 双击：整条重新变成单色（打基础 / 重新来过）
+    if (isDoubleClick) {
+      setBeadGemstones(Array(braceletLength).fill(gemstone));
+      setActiveBeadIndex(null);
+      return;
+    }
+
     if (activeBeadIndex !== null) {
-      // Customize single bead slot
+      // 已选中某颗珠子：只替换该单颗
       setBeadGemstones((prev) => {
         const next = [...prev];
         next[activeBeadIndex] = gemstone;
         return next;
       });
-      setActiveBeadIndex(null); // Clear selected slot
-    } else {
-      // Re-fill whole bracelet with this gemstone
+      setActiveBeadIndex(null); // 清除选中槽位
+    } else if (isBaseline) {
+      // 当前仍是单色基础状态：点选即整条换色（打基础珠子）
       setBeadGemstones(Array(braceletLength).fill(gemstone));
     }
+    // 其他情况（已进入混搭且未选中槽位）：只更新当前宝石，不动手链
   };
 
   const handleToggleFavoriteGemstone = (id: string) => {
@@ -274,6 +289,7 @@ export default function App() {
                       <button
                         key={gem.id}
                         onClick={() => handleGemstoneSelect(gem)}
+                        onDoubleClick={() => handleGemstoneSelect(gem, true)}
                         className={`flex-shrink-0 w-16 h-16 rounded-full bg-cover bg-center shadow-md transition-all active:scale-95 relative ${
                           isSelected
                             ? "ring-4 ring-primary ring-offset-2 scale-105"
